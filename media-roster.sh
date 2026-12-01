@@ -6,27 +6,89 @@ set -euo pipefail
 
 mkdir -p src supabase
 
-cat > 'package.json' <<'__MEDIA_ROSTER_EOF__'
-{
-  "name": "media-roster",
-  "private": true,
-  "version": "1.0.0",
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
-  },
-  "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.3",
-    "vite": "^5.4.10"
-  }
-}
+cat > '.env.example' <<'__MEDIA_ROSTER_EOF__'
+# Copy this file to .env and fill in from Supabase → Project Settings → API.
+# The anon (publishable) key is safe to put in a website; the database rules protect writes.
+VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR-ANON-KEY
+__MEDIA_ROSTER_EOF__
+
+cat > '.gitignore' <<'__MEDIA_ROSTER_EOF__'
+node_modules
+dist
+.env
+.env.local
+__MEDIA_ROSTER_EOF__
+
+cat > 'README.md' <<'__MEDIA_ROSTER_EOF__'
+# Media team roster
+
+A monthly roster for the media team (Videography, Photography, Projection, Excerpts) on every
+Tuesday, Thursday and Sunday.
+
+- **Everyone else** opens the site and sees the roster. No account needed, and they can't change anything.
+- **The admin (busandcode@gmail.com)** types `yoursite/#admin` into the address bar to sign in and get the
+  editing controls. There's no link to it on the page.
+
+The roster lives in Supabase. The database itself only allows writes from busandcode@gmail.com, so
+hiding the buttons isn't the only protection: nobody else can save changes even if they try to bypass the page.
+
+## One-time setup
+
+### 1. Create the database
+1. Create a free project at https://supabase.com.
+2. Open **SQL Editor**, start a new query, paste in everything from `supabase/schema.sql`, and click **Run**.
+   This creates the tables, the "only the admin can edit" rules, and the starting team list.
+
+### 2. Create the admin login
+1. In **Authentication → Users**, choose **Add user → Create new user**.
+2. Email: `busandcode@gmail.com`, choose a password, and tick **Auto Confirm User**.
+3. In the Authentication settings, turn **off** "Allow new users to sign up", so nobody else can create an account.
+
+### 3. Connect the site to the database
+1. In **Project Settings → API**, copy the **Project URL** and the **anon / publishable key**.
+2. Copy `.env.example` to `.env` and paste both values in.
+   (The anon key is meant to be public. The database rules above are what keep the roster safe.)
+
+### 4. Run it
+```bash
+npm install
+npm run dev
+```
+
+### 5. Put it online
+Deploy to any static host (Netlify, Vercel, Cloudflare Pages, etc.):
+- Build command: `npm run build`
+- Output folder: `dist`
+- Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as environment variables in the host's settings.
+
+Then share the site link with the team.
+
+## Moving old data online
+If you used the earlier offline version in a browser, sign in as admin **in that same browser**. A banner
+offers to copy those assignments and names to the online roster.
+
+## Changing the admin
+Change the email in **both** `supabase/schema.sql` (re-run it in the SQL Editor) and `src/config.js`, then
+create that user in Supabase.
+__MEDIA_ROSTER_EOF__
+
+cat > 'index.html' <<'__MEDIA_ROSTER_EOF__'
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Media Team Roster</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
 __MEDIA_ROSTER_EOF__
 
 cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
@@ -41,6 +103,8 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
       "version": "1.0.0",
       "dependencies": {
         "@supabase/supabase-js": "^2.120.0",
+        "jspdf": "^4.2.1",
+        "jspdf-autotable": "^5.0.9",
         "react": "^18.3.1",
         "react-dom": "^18.3.1"
       },
@@ -281,6 +345,15 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
       },
       "peerDependencies": {
         "@babel/core": "^7.0.0-0"
+      }
+    },
+    "node_modules/@babel/runtime": {
+      "version": "7.29.16",
+      "resolved": "https://registry.npmjs.org/@babel/runtime/-/runtime-7.29.16.tgz",
+      "integrity": "sha512-LKBjGopxrQE0aFucNL69OyyyF143MOWUULEOftU3oCgyD35Sy84UUpVnt/sNvTb7ZmCyALSt7om+fojlW35zYQ==",
+      "license": "MIT",
+      "engines": {
+        "node": ">=6.9.0"
       }
     },
     "node_modules/@babel/template": {
@@ -1287,6 +1360,26 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
       "dev": true,
       "license": "MIT"
     },
+    "node_modules/@types/pako": {
+      "version": "2.0.4",
+      "resolved": "https://registry.npmjs.org/@types/pako/-/pako-2.0.4.tgz",
+      "integrity": "sha512-VWDCbrLeVXJM9fihYodcLiIv0ku+AlOa/TQ1SvYOaBuyrSKgEcro95LJyIsJ4vSo6BXIxOKxiJAat04CmST9Fw==",
+      "license": "MIT"
+    },
+    "node_modules/@types/raf": {
+      "version": "3.4.3",
+      "resolved": "https://registry.npmjs.org/@types/raf/-/raf-3.4.3.tgz",
+      "integrity": "sha512-c4YAvMedbPZ5tEyxzQdMoOhhJ4RD3rngZIdwC2/qDN3d7JpEhB6fiBRKVY1lg5B7Wk+uPBjn5f39j1/2MY1oOw==",
+      "license": "MIT",
+      "optional": true
+    },
+    "node_modules/@types/trusted-types": {
+      "version": "2.0.7",
+      "resolved": "https://registry.npmjs.org/@types/trusted-types/-/trusted-types-2.0.7.tgz",
+      "integrity": "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==",
+      "license": "MIT",
+      "optional": true
+    },
     "node_modules/@vitejs/plugin-react": {
       "version": "4.7.0",
       "resolved": "https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-4.7.0.tgz",
@@ -1306,6 +1399,16 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
       },
       "peerDependencies": {
         "vite": "^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0"
+      }
+    },
+    "node_modules/base64-arraybuffer": {
+      "version": "1.0.2",
+      "resolved": "https://registry.npmjs.org/base64-arraybuffer/-/base64-arraybuffer-1.0.2.tgz",
+      "integrity": "sha512-I3yl4r9QB5ZRY3XuJVEPfc2XhZO6YweFPI+UovAzn+8/hb3oJ6lnysaFcjVpkCPfVWFUDvoZ8kmVDP7WyRtYtQ==",
+      "license": "MIT",
+      "optional": true,
+      "engines": {
+        "node": ">= 0.6.0"
       }
     },
     "node_modules/baseline-browser-mapping": {
@@ -1376,12 +1479,57 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
       ],
       "license": "CC-BY-4.0"
     },
+    "node_modules/canvg": {
+      "version": "3.0.11",
+      "resolved": "https://registry.npmjs.org/canvg/-/canvg-3.0.11.tgz",
+      "integrity": "sha512-5ON+q7jCTgMp9cjpu4Jo6XbvfYwSB2Ow3kzHKfIyJfaCAOHLbdKPQqGKgfED/R5B+3TFFfe8pegYA+b423SRyA==",
+      "license": "MIT",
+      "optional": true,
+      "dependencies": {
+        "@babel/runtime": "^7.12.5",
+        "@types/raf": "^3.4.0",
+        "core-js": "^3.8.3",
+        "raf": "^3.4.1",
+        "regenerator-runtime": "^0.13.7",
+        "rgbcolor": "^1.0.1",
+        "stackblur-canvas": "^2.0.0",
+        "svg-pathdata": "^6.0.3"
+      },
+      "engines": {
+        "node": ">=10.0.0"
+      }
+    },
     "node_modules/convert-source-map": {
       "version": "2.0.0",
       "resolved": "https://registry.npmjs.org/convert-source-map/-/convert-source-map-2.0.0.tgz",
       "integrity": "sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==",
       "dev": true,
       "license": "MIT"
+    },
+    "node_modules/core-js": {
+      "version": "3.51.0",
+      "resolved": "https://registry.npmjs.org/core-js/-/core-js-3.51.0.tgz",
+      "integrity": "sha512-7bDKx/5jm5MxzsXxc93g6Z2+4ZsuT/MddrfRmTDJNAkWsYWHU8EVNEsBiIEWnMAMCHMmRfUEjkuo3jeNBOIHRw==",
+      "hasInstallScript": true,
+      "license": "MIT",
+      "optional": true,
+      "engines": {
+        "node": "*"
+      },
+      "funding": {
+        "type": "opencollective",
+        "url": "https://opencollective.com/core-js"
+      }
+    },
+    "node_modules/css-line-break": {
+      "version": "2.1.0",
+      "resolved": "https://registry.npmjs.org/css-line-break/-/css-line-break-2.1.0.tgz",
+      "integrity": "sha512-FHcKFCZcAha3LwfVBhCQbW2nCNbkZXn7KVUJcsT5/P8YmfsVja0FMPJr0B903j/E69HUphKiV9iQArX8SDYA4w==",
+      "license": "MIT",
+      "optional": true,
+      "dependencies": {
+        "utrie": "^1.0.2"
+      }
     },
     "node_modules/debug": {
       "version": "4.4.3",
@@ -1399,6 +1547,16 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
         "supports-color": {
           "optional": true
         }
+      }
+    },
+    "node_modules/dompurify": {
+      "version": "3.5.0",
+      "resolved": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.0.tgz",
+      "integrity": "sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==",
+      "license": "(MPL-2.0 OR Apache-2.0)",
+      "optional": true,
+      "optionalDependencies": {
+        "@types/trusted-types": "^2.0.7"
       }
     },
     "node_modules/electron-to-chromium": {
@@ -1457,6 +1615,23 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
         "node": ">=6"
       }
     },
+    "node_modules/fast-png": {
+      "version": "6.4.0",
+      "resolved": "https://registry.npmjs.org/fast-png/-/fast-png-6.4.0.tgz",
+      "integrity": "sha512-kAqZq1TlgBjZcLr5mcN6NP5Rv4V2f22z00c3g8vRrwkcqjerx7BEhPbOnWCPqaHUl2XWQBJQvOT/FQhdMT7X/Q==",
+      "license": "MIT",
+      "dependencies": {
+        "@types/pako": "^2.0.3",
+        "iobuffer": "^5.3.2",
+        "pako": "^2.1.0"
+      }
+    },
+    "node_modules/fflate": {
+      "version": "0.8.3",
+      "resolved": "https://registry.npmjs.org/fflate/-/fflate-0.8.3.tgz",
+      "integrity": "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==",
+      "license": "MIT"
+    },
     "node_modules/fsevents": {
       "version": "2.3.3",
       "resolved": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
@@ -1482,6 +1657,20 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
         "node": ">=6.9.0"
       }
     },
+    "node_modules/html2canvas": {
+      "version": "1.4.1",
+      "resolved": "https://registry.npmjs.org/html2canvas/-/html2canvas-1.4.1.tgz",
+      "integrity": "sha512-fPU6BHNpsyIhr8yyMpTLLxAbkaK8ArIBcmZIRiBLiDhjeqvXolaEmDGmELFuX9I4xDcaKKcJl+TKZLqruBbmWA==",
+      "license": "MIT",
+      "optional": true,
+      "dependencies": {
+        "css-line-break": "^2.1.0",
+        "text-segmentation": "^1.0.3"
+      },
+      "engines": {
+        "node": ">=8.0.0"
+      }
+    },
     "node_modules/iceberg-js": {
       "version": "0.8.1",
       "resolved": "https://registry.npmjs.org/iceberg-js/-/iceberg-js-0.8.1.tgz",
@@ -1490,6 +1679,12 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
       "engines": {
         "node": ">=20.0.0"
       }
+    },
+    "node_modules/iobuffer": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/iobuffer/-/iobuffer-5.4.0.tgz",
+      "integrity": "sha512-DRebOWuqDvxunfkNJAlc3IzWIPD5xVxwUNbHr7xKB8E6aLJxIPfNX3CoMJghcFjpv6RWQsrcJbghtEwSPoJqMA==",
+      "license": "MIT"
     },
     "node_modules/js-tokens": {
       "version": "4.0.0",
@@ -1521,6 +1716,32 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
       },
       "engines": {
         "node": ">=6"
+      }
+    },
+    "node_modules/jspdf": {
+      "version": "4.2.1",
+      "resolved": "https://registry.npmjs.org/jspdf/-/jspdf-4.2.1.tgz",
+      "integrity": "sha512-YyAXyvnmjTbR4bHQRLzex3CuINCDlQnBqoSYyjJwTP2x9jDLuKDzy7aKUl0hgx3uhcl7xzg32agn5vlie6HIlQ==",
+      "license": "MIT",
+      "dependencies": {
+        "@babel/runtime": "^7.28.6",
+        "fast-png": "^6.2.0",
+        "fflate": "^0.8.1"
+      },
+      "optionalDependencies": {
+        "canvg": "^3.0.11",
+        "core-js": "^3.6.0",
+        "dompurify": "^3.3.1",
+        "html2canvas": "^1.0.0-rc.5"
+      }
+    },
+    "node_modules/jspdf-autotable": {
+      "version": "5.0.9",
+      "resolved": "https://registry.npmjs.org/jspdf-autotable/-/jspdf-autotable-5.0.9.tgz",
+      "integrity": "sha512-wIOG2ggjG6Y7qvqjgFACZZeu+oHxoxrhwCn1lTMxjPhojLVVvu2U2yS2srVCYl0CXe6pqiG/jQMIIS0CFn1ssw==",
+      "license": "MIT",
+      "peerDependencies": {
+        "jspdf": "^2 || ^3 || ^4"
       }
     },
     "node_modules/loose-envify": {
@@ -1581,6 +1802,29 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
         "node": ">=18"
       }
     },
+    "node_modules/pako": {
+      "version": "2.2.0",
+      "resolved": "https://registry.npmjs.org/pako/-/pako-2.2.0.tgz",
+      "integrity": "sha512-zJq6RP/5q+TO2OpFV3FHzlPnFjmkb7Nc99a5SNjJE+uu/PkpChs+NIZSSzbBoD+6kjiISXjfYdwj1ZRQ81dz/w==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/puzrin"
+        },
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/nodeca"
+        }
+      ],
+      "license": "(MIT AND Zlib)"
+    },
+    "node_modules/performance-now": {
+      "version": "2.1.0",
+      "resolved": "https://registry.npmjs.org/performance-now/-/performance-now-2.1.0.tgz",
+      "integrity": "sha512-7EAHlyLHI56VEIdK57uwHdHKIaAGbnXPiw0yWbarQZOKaKpvUIgW0jWRVLiatnM+XXlSwsanIBH/hzGMJulMow==",
+      "license": "MIT",
+      "optional": true
+    },
     "node_modules/picocolors": {
       "version": "1.1.1",
       "resolved": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",
@@ -1617,6 +1861,16 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
         "node": "^10 || ^12 || >=14"
       }
     },
+    "node_modules/raf": {
+      "version": "3.4.1",
+      "resolved": "https://registry.npmjs.org/raf/-/raf-3.4.1.tgz",
+      "integrity": "sha512-Sq4CW4QhwOHE8ucn6J34MqtZCeWFP2aQSmrlroYgqAV1PjStIhJXxYuTgUIfkEk7zTLjmIjLmU5q+fbD1NnOJA==",
+      "license": "MIT",
+      "optional": true,
+      "dependencies": {
+        "performance-now": "^2.1.0"
+      }
+    },
     "node_modules/react": {
       "version": "18.3.1",
       "resolved": "https://registry.npmjs.org/react/-/react-18.3.1.tgz",
@@ -1650,6 +1904,23 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
       "license": "MIT",
       "engines": {
         "node": ">=0.10.0"
+      }
+    },
+    "node_modules/regenerator-runtime": {
+      "version": "0.13.11",
+      "resolved": "https://registry.npmjs.org/regenerator-runtime/-/regenerator-runtime-0.13.11.tgz",
+      "integrity": "sha512-kY1AZVr2Ra+t+piVaJ4gxaFaReZVH40AKNo7UCX6W+dEwBo/2oZJzqfuN1qLq1oL45o56cPaTXELwrTh8Fpggg==",
+      "license": "MIT",
+      "optional": true
+    },
+    "node_modules/rgbcolor": {
+      "version": "1.0.1",
+      "resolved": "https://registry.npmjs.org/rgbcolor/-/rgbcolor-1.0.1.tgz",
+      "integrity": "sha512-9aZLIrhRaD97sgVhtJOW6ckOEh6/GnvQtdVNfdZ6s67+3/XwLS9lBcQYzEEhYVeUowN7pRzMLsyGhK2i/xvWbw==",
+      "license": "MIT OR SEE LICENSE IN FEEL-FREE.md",
+      "optional": true,
+      "engines": {
+        "node": ">= 0.8.15"
       }
     },
     "node_modules/rollup": {
@@ -1727,6 +1998,36 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
         "node": ">=6.0.0"
       }
     },
+    "node_modules/stackblur-canvas": {
+      "version": "2.7.0",
+      "resolved": "https://registry.npmjs.org/stackblur-canvas/-/stackblur-canvas-2.7.0.tgz",
+      "integrity": "sha512-yf7OENo23AGJhBriGx0QivY5JP6Y1HbrrDI6WLt6C5auYZXlQrheoY8hD4ibekFKz1HOfE48Ww8kMWMnJD/zcQ==",
+      "license": "MIT",
+      "optional": true,
+      "engines": {
+        "node": ">=0.1.14"
+      }
+    },
+    "node_modules/svg-pathdata": {
+      "version": "6.0.3",
+      "resolved": "https://registry.npmjs.org/svg-pathdata/-/svg-pathdata-6.0.3.tgz",
+      "integrity": "sha512-qsjeeq5YjBZ5eMdFuUa4ZosMLxgr5RZ+F+Y1OrDhuOCEInRMA3x74XdBtggJcj9kOeInz0WE+LgCPDkZFlBYJw==",
+      "license": "MIT",
+      "optional": true,
+      "engines": {
+        "node": ">=12.0.0"
+      }
+    },
+    "node_modules/text-segmentation": {
+      "version": "1.0.3",
+      "resolved": "https://registry.npmjs.org/text-segmentation/-/text-segmentation-1.0.3.tgz",
+      "integrity": "sha512-iOiPUo/BGnZ6+54OsWxZidGCsdU8YbE4PSpdPinp7DeMtUJNJBoJ/ouUSTJjHkh1KntHaltHl/gDs2FC4i5+Nw==",
+      "license": "MIT",
+      "optional": true,
+      "dependencies": {
+        "utrie": "^1.0.2"
+      }
+    },
     "node_modules/tslib": {
       "version": "2.8.1",
       "resolved": "https://registry.npmjs.org/tslib/-/tslib-2.8.1.tgz",
@@ -1762,6 +2063,16 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
       },
       "peerDependencies": {
         "browserslist": ">= 4.21.0"
+      }
+    },
+    "node_modules/utrie": {
+      "version": "1.0.2",
+      "resolved": "https://registry.npmjs.org/utrie/-/utrie-1.0.2.tgz",
+      "integrity": "sha512-1MLa5ouZiOmQzUbjbu9VmjLzn1QLXBhwpUa7kdLUQK+KQ5KA9I1vk5U4YHe/X2Ch7PYnJfWuWT+VbuxbGwljhw==",
+      "license": "MIT",
+      "optional": true,
+      "dependencies": {
+        "base64-arraybuffer": "^1.0.2"
       }
     },
     "node_modules/vite": {
@@ -1835,186 +2146,29 @@ cat > 'package-lock.json' <<'__MEDIA_ROSTER_EOF__'
 }
 __MEDIA_ROSTER_EOF__
 
-cat > 'vite.config.js' <<'__MEDIA_ROSTER_EOF__'
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-
-export default defineConfig({
-  plugins: [react()]
-});
-__MEDIA_ROSTER_EOF__
-
-cat > 'index.html' <<'__MEDIA_ROSTER_EOF__'
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Media Team Roster</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
-</html>
-__MEDIA_ROSTER_EOF__
-
-cat > '.gitignore' <<'__MEDIA_ROSTER_EOF__'
-node_modules
-dist
-.env
-.env.local
-__MEDIA_ROSTER_EOF__
-
-cat > '.env.example' <<'__MEDIA_ROSTER_EOF__'
-# Copy this file to .env and fill in from Supabase → Project Settings → API.
-# The anon (publishable) key is safe to put in a website; the database rules protect writes.
-VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
-VITE_SUPABASE_ANON_KEY=YOUR-ANON-KEY
-__MEDIA_ROSTER_EOF__
-
-cat > 'README.md' <<'__MEDIA_ROSTER_EOF__'
-# Media team roster
-
-A monthly roster for the media team (Videography, Photography, Projection, Excerpts) on every
-Tuesday, Thursday and Sunday.
-
-- **Everyone else** opens the site and sees the roster. No account needed, and they can't change anything.
-- **The admin (busandcode@gmail.com)** types `yoursite/#admin` into the address bar to sign in and get the
-  editing controls. There's no link to it on the page.
-
-The roster lives in Supabase. The database itself only allows writes from busandcode@gmail.com, so
-hiding the buttons isn't the only protection: nobody else can save changes even if they try to bypass the page.
-
-## One-time setup
-
-### 1. Create the database
-1. Create a free project at https://supabase.com.
-2. Open **SQL Editor**, start a new query, paste in everything from `supabase/schema.sql`, and click **Run**.
-   This creates the tables, the "only the admin can edit" rules, and the starting team list.
-
-### 2. Create the admin login
-1. In **Authentication → Users**, choose **Add user → Create new user**.
-2. Email: `busandcode@gmail.com`, choose a password, and tick **Auto Confirm User**.
-3. In the Authentication settings, turn **off** "Allow new users to sign up", so nobody else can create an account.
-
-### 3. Connect the site to the database
-1. In **Project Settings → API**, copy the **Project URL** and the **anon / publishable key**.
-2. Copy `.env.example` to `.env` and paste both values in.
-   (The anon key is meant to be public. The database rules above are what keep the roster safe.)
-
-### 4. Run it
-```bash
-npm install
-npm run dev
-```
-
-### 5. Put it online
-Deploy to any static host (Netlify, Vercel, Cloudflare Pages, etc.):
-- Build command: `npm run build`
-- Output folder: `dist`
-- Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as environment variables in the host's settings.
-
-Then share the site link with the team.
-
-## Moving old data online
-If you used the earlier offline version in a browser, sign in as admin **in that same browser**. A banner
-offers to copy those assignments and names to the online roster.
-
-## Changing the admin
-Change the email in **both** `supabase/schema.sql` (re-run it in the SQL Editor) and `src/config.js`, then
-create that user in Supabase.
-__MEDIA_ROSTER_EOF__
-
-cat > 'supabase/schema.sql' <<'__MEDIA_ROSTER_EOF__'
--- Media team roster: run this once in Supabase → SQL Editor → New query → Run.
--- Anyone can read the roster. Only the admin email below can change it.
-
--- 1. Who may edit. Change the email here if the admin ever changes.
-create or replace function public.is_roster_admin()
-returns boolean
-language sql
-stable
-as $$
-  select coalesce(lower(auth.jwt() ->> 'email') = 'busandcode@gmail.com', false)
-$$;
-
--- 2. One row per service date (every Tuesday, Thursday and Sunday that has assignments).
-create table if not exists public.roster_services (
-  service_date date primary key,
-  plan jsonb not null default '{}'::jsonb,
-  updated_at timestamptz not null default now()
-);
-
--- 3. Settings, e.g. the team list under key 'people'.
-create table if not exists public.roster_settings (
-  key text primary key,
-  value jsonb not null,
-  updated_at timestamptz not null default now()
-);
-
--- 4. Row Level Security: public read, admin-only write.
-alter table public.roster_services enable row level security;
-alter table public.roster_settings enable row level security;
-
-drop policy if exists "Anyone can view services" on public.roster_services;
-drop policy if exists "Admin inserts services" on public.roster_services;
-drop policy if exists "Admin updates services" on public.roster_services;
-drop policy if exists "Admin deletes services" on public.roster_services;
-create policy "Anyone can view services" on public.roster_services for select to anon, authenticated using (true);
-create policy "Admin inserts services" on public.roster_services for insert to authenticated with check (public.is_roster_admin());
-create policy "Admin updates services" on public.roster_services for update to authenticated using (public.is_roster_admin()) with check (public.is_roster_admin());
-create policy "Admin deletes services" on public.roster_services for delete to authenticated using (public.is_roster_admin());
-
-drop policy if exists "Anyone can view settings" on public.roster_settings;
-drop policy if exists "Admin inserts settings" on public.roster_settings;
-drop policy if exists "Admin updates settings" on public.roster_settings;
-drop policy if exists "Admin deletes settings" on public.roster_settings;
-create policy "Anyone can view settings" on public.roster_settings for select to anon, authenticated using (true);
-create policy "Admin inserts settings" on public.roster_settings for insert to authenticated with check (public.is_roster_admin());
-create policy "Admin updates settings" on public.roster_settings for update to authenticated using (public.is_roster_admin()) with check (public.is_roster_admin());
-create policy "Admin deletes settings" on public.roster_settings for delete to authenticated using (public.is_roster_admin());
-
-grant select on public.roster_services, public.roster_settings to anon, authenticated;
-grant insert, update, delete on public.roster_services, public.roster_settings to authenticated;
-
--- 5. Keep updated_at current.
-create or replace function public.roster_touch()
-returns trigger language plpgsql as $$
-begin new.updated_at = now(); return new; end $$;
-drop trigger if exists roster_services_touch on public.roster_services;
-create trigger roster_services_touch before update on public.roster_services for each row execute function public.roster_touch();
-drop trigger if exists roster_settings_touch on public.roster_settings;
-create trigger roster_settings_touch before update on public.roster_settings for each row execute function public.roster_touch();
-
--- 6. Live updates: viewers' pages refresh by themselves when the roster changes.
-do $$
-begin
-  begin alter publication supabase_realtime add table public.roster_services; exception when duplicate_object then null; end;
-  begin alter publication supabase_realtime add table public.roster_settings; exception when duplicate_object then null; end;
-end $$;
-
--- 7. Starting team list (only if none is saved yet).
-insert into public.roster_settings (key, value) values (
-  'people',
-  '["Inioluwa","Dada","Seyi","Ayomide","Deborah","Tolu","Daniel Abiodun","Ayanfe","Pelumi Evang","Joy","Torere","Andrew"]'::jsonb
-) on conflict (key) do nothing;
-__MEDIA_ROSTER_EOF__
-
-cat > 'src/main.jsx' <<'__MEDIA_ROSTER_EOF__'
-import React from "react";
-import { createRoot } from "react-dom/client";
-import App from "./App.jsx";
-import "./styles.css";
-
-createRoot(document.getElementById("root")).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+cat > 'package.json' <<'__MEDIA_ROSTER_EOF__'
+{
+  "name": "media-roster",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.3",
+    "vite": "^5.4.10"
+  }
+}
 __MEDIA_ROSTER_EOF__
 
 cat > 'src/App.jsx' <<'__MEDIA_ROSTER_EOF__'
@@ -2025,6 +2179,10 @@ import { supabase } from "./supabase.js";
 import * as api from "./api.js";
 import { loadLocal } from "./storage.js";
 import { ADMIN_EMAIL, ADMIN_NAME } from "./config.js";
+import Sheet from "./Sheet.jsx";
+
+const WIDE = "(min-width: 1100px)";
+const isWide = () => window.matchMedia && window.matchMedia(WIDE).matches;
 
 function copyText(text, onDone, onFail) {
   const fallback = () => {
@@ -2172,6 +2330,24 @@ function Roster() {
   const [newName, setNewName] = useState("");
   const [toast, setToast] = useState("");
   const [saving, setSaving] = useState(0);
+  // Open beside the roster on big screens; on phones it opens full-screen from a button.
+  const [sheetOpen, setSheetOpen] = useState(isWide);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const pickFromSheet = key => {
+    setTab(key);
+    if (!isWide()) {
+      setSheetOpen(false);
+      window.scrollTo({ top: 0 });
+    }
+  };
+
+  // Stop the page behind the full-screen sheet from scrolling on phones.
+  useEffect(() => {
+    if (!sheetOpen || isWide()) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [sheetOpen]);
   const inFlight = useRef(0);
   const stale = useRef(false);
 
@@ -2455,7 +2631,7 @@ function Roster() {
   const activeService = dates.find(s => s.key === active);
 
   return (
-    <div className="wrap">
+    <div className={`wrap${sheetOpen ? " with-sheet" : ""}`}>
       {session ? (
         <div className={`adminbar${canEdit ? "" : " warn"}`}>
           {canEdit ? (
@@ -2479,12 +2655,13 @@ function Roster() {
               : "Who's on Videography, Photography, Projection and Excerpts each Tuesday, Thursday and Sunday."}
           </p>
         </div>
-        {canEdit ? (
-          <div className="bar" style={{ margin: 0 }}>
-            <button className="btn primary" onClick={autoAssign}>Auto-assign month</button>
-            <button className="btn" onClick={clearMonth}>Clear month</button>
-          </div>
-        ) : null}
+        <div className="bar" style={{ margin: 0 }}>
+          {canEdit ? <button className="btn primary" onClick={autoAssign}>Auto-assign month</button> : null}
+          {canEdit ? <button className="btn" onClick={clearMonth}>Clear month</button> : null}
+          <button className="btn" aria-expanded={sheetOpen} onClick={() => setSheetOpen(o => !o)}>
+            {sheetOpen ? "Hide roster sheet" : "Roster sheet"}
+          </button>
+        </div>
       </header>
 
       {canEdit && (localNew.length || localPeopleNew.length) ? (
@@ -2498,6 +2675,8 @@ function Roster() {
         </div>
       ) : null}
 
+      <div className="layout">
+      <main className="main">
       <div className="weeknav">
         <button className="arrow" aria-label="Previous month" onClick={() => goMonth(shiftMonth(monthKey, -1))}>‹</button>
         <div className="label">
@@ -2578,9 +2757,96 @@ function Roster() {
           ) : null}
         </>
       ) : null}
+      </main>
+
+      {sheetOpen && loaded ? (
+        <Sheet
+          monthKey={monthKey}
+          dates={dates}
+          planOf={planOf}
+          today={today}
+          active={active}
+          onPick={pickFromSheet}
+          onClose={closeSheet}
+          onError={setToast}
+        />
+      ) : null}
+      </div>
 
       {toast ? <div className="toast" role="status">{toast}</div> : null}
     </div>
+  );
+}
+__MEDIA_ROSTER_EOF__
+
+cat > 'src/Sheet.jsx' <<'__MEDIA_ROSTER_EOF__'
+import { useEffect, useState } from "react";
+import { ROLES, countService } from "./roster.js";
+import { fmt, monthLabel } from "./dates.js";
+import { downloadMonthPdf } from "./pdf.js";
+
+// Side panel listing every service in the month with each task and who is on it.
+export default function Sheet({ monthKey, dates, planOf, today, active, onPick, onClose, onError }) {
+  const [making, setMaking] = useState(false);
+
+  useEffect(() => {
+    const onKey = e => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const pdf = async () => {
+    setMaking(true);
+    try {
+      await downloadMonthPdf({ monthKey, dates, planOf });
+    } catch (e) {
+      onError("Couldn't make the PDF. Check your connection and try again.");
+    }
+    setMaking(false);
+  };
+
+  const filled = dates.filter(s => countService(planOf(s.key)) > 0).length;
+
+  return (
+    <aside className="sheet" aria-label="Roster sheet">
+      <div className="sheet-head">
+        <div>
+          <h2>Roster sheet</h2>
+          <small>{monthLabel(monthKey)} · {filled} of {dates.length} services planned</small>
+        </div>
+        <button className="icon-btn" aria-label="Close roster sheet" onClick={onClose}>×</button>
+      </div>
+      <button className="btn primary block" onClick={pdf} disabled={making}>
+        {making ? "Making PDF…" : "Download PDF"}
+      </button>
+      <div className="sheet-list">
+        {dates.map(s => {
+          const plan = planOf(s.key);
+          return (
+            <article
+              key={s.key}
+              className={`svc${s.key < today ? " past" : ""}${s.key === active ? " current" : ""}`}
+            >
+              <button className="svc-date" onClick={() => onPick(s.key)} aria-label={`Open ${s.day} ${fmt(s.date)}`}>
+                <span>{s.day}, {fmt(s.date)}</span>
+                {s.key === today ? <em>Today</em> : null}
+                <span className="go" aria-hidden="true">›</span>
+              </button>
+              <dl>
+                {ROLES.map(r => (
+                  <div key={r.name} style={{ "--c": r.color }}>
+                    <dt>{r.name}</dt>
+                    <dd className={plan[r.name].length ? "" : "dim"}>
+                      {plan[r.name].length ? plan[r.name].join(", ") : "Not assigned"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          );
+        })}
+      </div>
+    </aside>
   );
 }
 __MEDIA_ROSTER_EOF__
@@ -2699,6 +2965,84 @@ export const dateOfWeekDay = (weekKey, day) => {
 };
 __MEDIA_ROSTER_EOF__
 
+cat > 'src/main.jsx' <<'__MEDIA_ROSTER_EOF__'
+import React from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App.jsx";
+import "./styles.css";
+
+createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+__MEDIA_ROSTER_EOF__
+
+cat > 'src/pdf.js' <<'__MEDIA_ROSTER_EOF__'
+import { ROLES } from "./roster.js";
+import { fmt, monthLabel } from "./dates.js";
+
+// Print colours for each role (the light-theme colours from styles.css).
+const ROLE_RGB = {
+  Videography: [214, 51, 108],
+  Photography: [232, 137, 12],
+  Projection: [11, 143, 106],
+  Excerpts: [112, 72, 232]
+};
+const INK = [16, 26, 51];
+const MUTED = [93, 103, 131];
+
+// The PDF library is only downloaded when someone actually asks for a PDF.
+export async function downloadMonthPdf({ monthKey, dates, planOf }) {
+  const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
+  const margin = 36;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.setTextColor(...INK);
+  doc.text(`Media team roster - ${monthLabel(monthKey)}`, margin, margin + 14);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(...MUTED);
+  doc.text(`${dates.length} services: every Tuesday, Thursday and Sunday. Generated ${fmt(new Date(), true)}.`, margin, margin + 32);
+
+  const body = dates.map(s => {
+    const plan = planOf(s.key);
+    return [`${s.day.slice(0, 3)} ${fmt(s.date)}`, ...ROLES.map(r => (plan[r.name].length ? plan[r.name].join(", ") : "-"))];
+  });
+
+  autoTable(doc, {
+    startY: margin + 46,
+    margin: { left: margin, right: margin },
+    head: [["Date", ...ROLES.map(r => r.name)]],
+    body,
+    theme: "grid",
+    styles: { font: "helvetica", fontSize: 10, cellPadding: 6, textColor: INK, lineColor: [217, 222, 233], lineWidth: 0.5, valign: "middle" },
+    headStyles: { fontStyle: "bold", textColor: [255, 255, 255], fillColor: INK },
+    columnStyles: { 0: { fontStyle: "bold", cellWidth: 78 } },
+    didParseCell: data => {
+      if (data.section === "head" && data.column.index > 0) {
+        data.cell.styles.fillColor = ROLE_RGB[ROLES[data.column.index - 1].name];
+      }
+      if (data.section === "body") {
+        if (dates[data.row.index].day === "Sunday") data.cell.styles.fillColor = [244, 246, 251];
+        if (data.cell.raw === "-") data.cell.styles.textColor = MUTED;
+      }
+    },
+    didDrawPage: () => {
+      const h = doc.internal.pageSize.getHeight();
+      doc.setFontSize(9);
+      doc.setTextColor(...MUTED);
+      doc.text(`Page ${doc.getNumberOfPages()}`, pageW - margin, h - 18, { align: "right" });
+    }
+  });
+
+  doc.save(`media-roster-${monthKey}.pdf`);
+}
+__MEDIA_ROSTER_EOF__
+
 cat > 'src/roster.js' <<'__MEDIA_ROSTER_EOF__'
 export const DAYS = ["Tuesday", "Thursday", "Sunday"];
 export const DAY_OF_WEEKDAY = { 2: "Tuesday", 4: "Thursday", 0: "Sunday" };
@@ -2799,15 +3143,6 @@ export function loadLocal() {
   const people = Array.isArray(p) ? p.filter(x => typeof x === "string") : [];
   return { services, people };
 }
-__MEDIA_ROSTER_EOF__
-
-cat > 'src/supabase.js' <<'__MEDIA_ROSTER_EOF__'
-import { createClient } from "@supabase/supabase-js";
-
-const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-export const supabase = url && key ? createClient(url, key) : null;
 __MEDIA_ROSTER_EOF__
 
 cat > 'src/styles.css' <<'__MEDIA_ROSTER_EOF__'
@@ -2912,10 +3247,133 @@ table.month .tag{font-size:12px;padding:2px 6px}
 .link{color:var(--accent);font-weight:600}
 code{background:var(--chip);padding:1px 5px;border-radius:5px;font-size:.9em}
 .role.readonly{min-height:0}
+/* Roster sheet: beside the roster on wide screens, full-screen panel on phones and tablets */
+.layout{display:block}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--surface);padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sheet-head h2{margin:0;font-size:22px;font-weight:800}
+.sheet-head small{color:var(--muted)}
+.icon-btn{width:40px;height:40px;flex:none;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:22px;line-height:1}
+.btn.block{width:100%}
+.sheet-list{display:flex;flex-direction:column;gap:10px}
+.svc{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}
+.svc.past{opacity:.6}
+.svc.current{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.svc-date{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;padding:10px 12px 4px;font-weight:800;font-size:16px;text-align:left}
+.svc-date em{font-style:normal;font-size:12px;font-weight:700;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:1px 8px}
+.svc-date .go{margin-left:auto;color:var(--muted);font-size:20px}
+.svc dl{margin:0;padding:2px 12px 10px}
+.svc dl div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;padding:4px 0;border-top:1px dashed var(--line)}
+.svc dl div:first-child{border-top:0}
+.svc dt{font-size:13px;font-weight:700;color:var(--c)}
+.svc dd{margin:0;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.svc dd.dim{font-weight:500}
+@media (min-width:1100px){
+  .wrap.with-sheet{max-width:1440px}
+  .with-sheet .layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+  .sheet{position:sticky;inset:auto;top:16px;z-index:auto;max-height:calc(100vh - 88px);border:1px solid var(--line);border-radius:14px}
+}
+/* Keep the sheet's title and PDF button in view; only the list of dates scrolls */
+.sheet{overflow:hidden}
+.sheet-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:4px}
+.svc{flex:none}
+__MEDIA_ROSTER_EOF__
+
+cat > 'src/supabase.js' <<'__MEDIA_ROSTER_EOF__'
+import { createClient } from "@supabase/supabase-js";
+
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+export const supabase = url && key ? createClient(url, key) : null;
+__MEDIA_ROSTER_EOF__
+
+cat > 'supabase/schema.sql' <<'__MEDIA_ROSTER_EOF__'
+-- Media team roster: run this once in Supabase → SQL Editor → New query → Run.
+-- Anyone can read the roster. Only the admin email below can change it.
+
+-- 1. Who may edit. Change the email here if the admin ever changes.
+create or replace function public.is_roster_admin()
+returns boolean
+language sql
+stable
+as $$
+  select coalesce(lower(auth.jwt() ->> 'email') = 'busandcode@gmail.com', false)
+$$;
+
+-- 2. One row per service date (every Tuesday, Thursday and Sunday that has assignments).
+create table if not exists public.roster_services (
+  service_date date primary key,
+  plan jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- 3. Settings, e.g. the team list under key 'people'.
+create table if not exists public.roster_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+-- 4. Row Level Security: public read, admin-only write.
+alter table public.roster_services enable row level security;
+alter table public.roster_settings enable row level security;
+
+drop policy if exists "Anyone can view services" on public.roster_services;
+drop policy if exists "Admin inserts services" on public.roster_services;
+drop policy if exists "Admin updates services" on public.roster_services;
+drop policy if exists "Admin deletes services" on public.roster_services;
+create policy "Anyone can view services" on public.roster_services for select to anon, authenticated using (true);
+create policy "Admin inserts services" on public.roster_services for insert to authenticated with check (public.is_roster_admin());
+create policy "Admin updates services" on public.roster_services for update to authenticated using (public.is_roster_admin()) with check (public.is_roster_admin());
+create policy "Admin deletes services" on public.roster_services for delete to authenticated using (public.is_roster_admin());
+
+drop policy if exists "Anyone can view settings" on public.roster_settings;
+drop policy if exists "Admin inserts settings" on public.roster_settings;
+drop policy if exists "Admin updates settings" on public.roster_settings;
+drop policy if exists "Admin deletes settings" on public.roster_settings;
+create policy "Anyone can view settings" on public.roster_settings for select to anon, authenticated using (true);
+create policy "Admin inserts settings" on public.roster_settings for insert to authenticated with check (public.is_roster_admin());
+create policy "Admin updates settings" on public.roster_settings for update to authenticated using (public.is_roster_admin()) with check (public.is_roster_admin());
+create policy "Admin deletes settings" on public.roster_settings for delete to authenticated using (public.is_roster_admin());
+
+grant select on public.roster_services, public.roster_settings to anon, authenticated;
+grant insert, update, delete on public.roster_services, public.roster_settings to authenticated;
+
+-- 5. Keep updated_at current.
+create or replace function public.roster_touch()
+returns trigger language plpgsql as $$
+begin new.updated_at = now(); return new; end $$;
+drop trigger if exists roster_services_touch on public.roster_services;
+create trigger roster_services_touch before update on public.roster_services for each row execute function public.roster_touch();
+drop trigger if exists roster_settings_touch on public.roster_settings;
+create trigger roster_settings_touch before update on public.roster_settings for each row execute function public.roster_touch();
+
+-- 6. Live updates: viewers' pages refresh by themselves when the roster changes.
+do $$
+begin
+  begin alter publication supabase_realtime add table public.roster_services; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.roster_settings; exception when duplicate_object then null; end;
+end $$;
+
+-- 7. Starting team list (only if none is saved yet).
+insert into public.roster_settings (key, value) values (
+  'people',
+  '["Inioluwa","Dada","Seyi","Ayomide","Deborah","Tolu","Daniel Abiodun","Ayanfe","Pelumi Evang","Joy","Torere","Andrew"]'::jsonb
+) on conflict (key) do nothing;
+__MEDIA_ROSTER_EOF__
+
+cat > 'vite.config.js' <<'__MEDIA_ROSTER_EOF__'
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()]
+});
 __MEDIA_ROSTER_EOF__
 
 echo "Media roster files written to $(pwd)"
 if [ ! -f .env ]; then
   echo "Next: create .env (see .env.example) with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY"
 fi
-echo "Then run: npm install && npm run dev"
+echo "This update adds new packages, so run: npm install && npm run dev"

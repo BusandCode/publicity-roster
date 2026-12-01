@@ -5,6 +5,10 @@ import { supabase } from "./supabase.js";
 import * as api from "./api.js";
 import { loadLocal } from "./storage.js";
 import { ADMIN_EMAIL, ADMIN_NAME } from "./config.js";
+import Sheet from "./Sheet.jsx";
+
+const WIDE = "(min-width: 1100px)";
+const isWide = () => window.matchMedia && window.matchMedia(WIDE).matches;
 
 function copyText(text, onDone, onFail) {
   const fallback = () => {
@@ -152,6 +156,24 @@ function Roster() {
   const [newName, setNewName] = useState("");
   const [toast, setToast] = useState("");
   const [saving, setSaving] = useState(0);
+  // Open beside the roster on big screens; on phones it opens full-screen from a button.
+  const [sheetOpen, setSheetOpen] = useState(isWide);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const pickFromSheet = key => {
+    setTab(key);
+    if (!isWide()) {
+      setSheetOpen(false);
+      window.scrollTo({ top: 0 });
+    }
+  };
+
+  // Stop the page behind the full-screen sheet from scrolling on phones.
+  useEffect(() => {
+    if (!sheetOpen || isWide()) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [sheetOpen]);
   const inFlight = useRef(0);
   const stale = useRef(false);
 
@@ -435,7 +457,7 @@ function Roster() {
   const activeService = dates.find(s => s.key === active);
 
   return (
-    <div className="wrap">
+    <div className={`wrap${sheetOpen ? " with-sheet" : ""}`}>
       {session ? (
         <div className={`adminbar${canEdit ? "" : " warn"}`}>
           {canEdit ? (
@@ -459,12 +481,13 @@ function Roster() {
               : "Who's on Videography, Photography, Projection and Excerpts each Tuesday, Thursday and Sunday."}
           </p>
         </div>
-        {canEdit ? (
-          <div className="bar" style={{ margin: 0 }}>
-            <button className="btn primary" onClick={autoAssign}>Auto-assign month</button>
-            <button className="btn" onClick={clearMonth}>Clear month</button>
-          </div>
-        ) : null}
+        <div className="bar" style={{ margin: 0 }}>
+          {canEdit ? <button className="btn primary" onClick={autoAssign}>Auto-assign month</button> : null}
+          {canEdit ? <button className="btn" onClick={clearMonth}>Clear month</button> : null}
+          <button className="btn" aria-expanded={sheetOpen} onClick={() => setSheetOpen(o => !o)}>
+            {sheetOpen ? "Hide roster sheet" : "Roster sheet"}
+          </button>
+        </div>
       </header>
 
       {canEdit && (localNew.length || localPeopleNew.length) ? (
@@ -478,6 +501,8 @@ function Roster() {
         </div>
       ) : null}
 
+      <div className="layout">
+      <main className="main">
       <div className="weeknav">
         <button className="arrow" aria-label="Previous month" onClick={() => goMonth(shiftMonth(monthKey, -1))}>‹</button>
         <div className="label">
@@ -558,6 +583,21 @@ function Roster() {
           ) : null}
         </>
       ) : null}
+      </main>
+
+      {sheetOpen && loaded ? (
+        <Sheet
+          monthKey={monthKey}
+          dates={dates}
+          planOf={planOf}
+          today={today}
+          active={active}
+          onPick={pickFromSheet}
+          onClose={closeSheet}
+          onError={setToast}
+        />
+      ) : null}
+      </div>
 
       {toast ? <div className="toast" role="status">{toast}</div> : null}
     </div>
